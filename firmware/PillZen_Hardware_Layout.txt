@@ -1,0 +1,421 @@
+================================================================================
+  PillZen / DoseGenie — Hardware Layout & Wiring Guide
+  Firmware Version : 2.1.0
+  Board            : ESP32 DevKitC V4  (ESP-WROOM-32 module)
+  Date             : July 2026
+================================================================================
+
+
+TABLE OF CONTENTS
+─────────────────
+  1. Bill of Materials (BOM)
+  2. ESP32 Pin Assignment Table
+  3. Wiring Diagram (ASCII)
+  4. Servo Motor Connections (Compartments 1-4)
+  5. LED Connections
+  6. Buzzer Connection
+  7. IR Sensor Connection
+  8. Power Supply
+  9. Enclosure Notes
+  10. Flashing Instructions
+  11. REST API Reference
+  12. Troubleshooting
+
+
+================================================================================
+  1. BILL OF MATERIALS (BOM)
+================================================================================
+
+  Qty  Component                      Specification
+  ───  ─────────────────────────────  ─────────────────────────────────────
+   1   ESP32 DevKitC V4               ESP-WROOM-32, 38-pin variant
+   4   SG90 Micro Servo Motor         0-180°, 4.8-6V, ~9g
+   1   RGB LED (Common Cathode)       5mm, 20mA per channel
+   1   Green LED                      5mm, standard (or uses onboard LED)
+   1   Red LED                        5mm, standard
+   1   Piezo Buzzer                   Active or passive, 3-5V
+   1   IR Obstacle Sensor Module      FC-51 or similar, 3.3V compatible
+   3   220Ω Resistor                  For RGB LED current limiting
+   2   330Ω Resistor                  For Green and Red LEDs
+   1   Breadboard or PCB              Full-size recommended
+   –   Jumper Wires (M-M, M-F)       Assorted colors
+   1   5V 3A Power Supply             Barrel jack or USB
+   1   Power Distribution Board       Optional — to power servos separately
+   1   Micro-USB Cable                For programming the ESP32
+
+
+================================================================================
+  2. ESP32 PIN ASSIGNMENT TABLE
+================================================================================
+
+  ┌────────────────┬────────┬──────────┬───────────────────────────────────┐
+  │   Function     │  GPIO  │   Type   │  Notes                            │
+  ├────────────────┼────────┼──────────┼───────────────────────────────────┤
+  │ SERVO 1        │  13    │  OUTPUT  │  Compartment 1 (e.g. Lisinopril) │
+  │ SERVO 2        │  12    │  OUTPUT  │  Compartment 2 (e.g. Metformin)  │
+  │ SERVO 3        │  14    │  OUTPUT  │  Compartment 3 (e.g. Vitamin D3) │
+  │ SERVO 4        │  27    │  OUTPUT  │  Compartment 4 (spare/future)    │
+  ├────────────────┼────────┼──────────┼───────────────────────────────────┤
+  │ RGB LED Red    │  25    │  OUTPUT  │  Common-cathode RGB LED          │
+  │ RGB LED Green  │  26    │  OUTPUT  │  Common-cathode RGB LED          │
+  │ RGB LED Blue   │  33    │  OUTPUT  │  Common-cathode RGB LED          │
+  ├────────────────┼────────┼──────────┼───────────────────────────────────┤
+  │ Success LED    │   2    │  OUTPUT  │  Green LED (also ESP32 onboard)  │
+  │ Error LED      │   4    │  OUTPUT  │  Red LED — low battery / error   │
+  ├────────────────┼────────┼──────────┼───────────────────────────────────┤
+  │ Buzzer         │  15    │  OUTPUT  │  Piezo buzzer (active or passive)│
+  ├────────────────┼────────┼──────────┼───────────────────────────────────┤
+  │ IR Sensor      │  34    │  INPUT   │  Analog input — pill detection   │
+  ├────────────────┼────────┼──────────┼───────────────────────────────────┤
+  │ WiFi           │ onboard│  ──      │  ESP32 built-in 2.4GHz WiFi     │
+  │ USB/Serial     │ onboard│  ──      │  Programming & debug console     │
+  └────────────────┴────────┴──────────┴───────────────────────────────────┘
+
+  NOTE: GPIOs 34-39 are INPUT-ONLY on ESP32 (no internal pull-up).
+        GPIO 2 is also tied to the onboard blue LED on most DevKitC boards.
+        Avoid GPIOs 6-11 (connected to on-board SPI flash).
+
+
+================================================================================
+  3. WIRING DIAGRAM (ASCII)
+================================================================================
+
+                         ┌──────────────────────┐
+                         │    ESP32 DevKitC V4   │
+                         │                       │
+                   3V3 ──┤ 3V3            VIN  ├── 5V Power In
+                   GND ──┤ GND            GND  ├── GND (common)
+                         │                       │
+   Servo 1 (signal) ←───┤ GPIO 13     GPIO 12 ├───→ Servo 2 (signal)
+   Servo 3 (signal) ←───┤ GPIO 14     GPIO 27 ├───→ Servo 4 (signal)
+                         │                       │
+     RGB Red    ←─[220]──┤ GPIO 25     GPIO 26 ├──[220]─→ RGB Green
+     RGB Blue   ←─[220]──┤ GPIO 33     GPIO 2  ├──[330]─→ Success LED (Green)
+                         │                       │
+     Error LED  ←─[330]──┤ GPIO 4      GPIO 15 ├───→ Buzzer (+)
+                         │                       │
+     IR Sensor  ──────→──┤ GPIO 34              │
+                         │                       │
+                         └──────────────────────┘
+
+   [220] = 220Ω resistor
+   [330] = 330Ω resistor
+
+   Note: All LED cathodes (-) and buzzer (-) go to GND.
+         All servo power (red) goes to 5V.
+         All servo ground (brown/black) goes to GND.
+
+
+================================================================================
+  4. SERVO MOTOR CONNECTIONS  (SG90 — Compartments 1-4)
+================================================================================
+
+  Each SG90 servo has 3 wires:
+    • Brown/Black = GND
+    • Red         = VCC (5V)
+    • Orange      = Signal (PWM from ESP32)
+
+  ┌─────────────────┬──────────────┬──────────┬──────────┐
+  │   Compartment   │ Servo Signal │ Servo VCC│ Servo GND│
+  ├─────────────────┼──────────────┼──────────┼──────────┤
+  │ Slot 1          │ GPIO 13      │ 5V rail  │ GND rail │
+  │ Slot 2          │ GPIO 12      │ 5V rail  │ GND rail │
+  │ Slot 3          │ GPIO 14      │ 5V rail  │ GND rail │
+  │ Slot 4          │ GPIO 27      │ 5V rail  │ GND rail │
+  └─────────────────┴──────────────┴──────────┴──────────┘
+
+  IMPORTANT:
+  • DO NOT power servos from the ESP32's 3.3V pin — they need 5V.
+  • If running 4 servos, use an external 5V supply (2A minimum)
+    connected to VIN or a separate power rail. Powering through USB
+    alone may cause brownouts.
+  • The servo signal pins are 3.3V from ESP32 — this is fine for SG90s.
+
+  Mechanical Setup:
+  • Each servo controls a small flap/gate at the bottom of a pill
+    compartment. The compartment is a tube or box above the servo.
+  • SERVO_CLOSED = 0° (flap closed, pills held)
+  • SERVO_OPEN   = 90° (flap swings open, pill drops by gravity)
+  • After 1.5 seconds the flap closes again.
+
+  Compartment Layout (top view):
+  ┌───────┬───────┬───────┬───────┐
+  │       │       │       │       │
+  │ Slot1 │ Slot2 │ Slot3 │ Slot4 │
+  │ (13)  │ (12)  │ (14)  │ (27)  │
+  │       │       │       │       │
+  └───┬───┴───┬───┴───┬───┴───┬───┘
+      │       │       │       │
+    servo1  servo2  servo3  servo4
+      │       │       │       │
+      └───────┴───┬───┴───────┘
+                  │
+           [ Collection Tray ]
+           [   IR Sensor 34  ]
+
+
+================================================================================
+  5. LED CONNECTIONS
+================================================================================
+
+  A) RGB STATUS LED  (Common Cathode, 5mm)
+  ─────────────────────────────────────────
+
+     ┌─────────────────────────────────────────┐
+     │  GPIO 25 ──[220Ω]──→ Red Anode          │
+     │  GPIO 26 ──[220Ω]──→ Green Anode        │
+     │  GPIO 33 ──[220Ω]──→ Blue Anode         │
+     │                        Common Cathode → GND│
+     └─────────────────────────────────────────┘
+
+     Color Meanings:
+       Blue    (0,0,1)  = Idle / Connected to WiFi
+       Cyan    (0,1,1)  = Dispensing in progress
+       Green   (0,1,0)  = Dispense successful
+       Red     (1,0,0)  = Error / low battery
+       Magenta (1,0,1)  = Connecting to WiFi
+       Off     (0,0,0)  = Power off / no status
+
+
+  B) SUCCESS LED  (Green, 5mm)
+  ────────────────────────────
+     GPIO 2 ──[330Ω]──→ Anode (+)
+                         Cathode (-) → GND
+
+     • Blinks 3× quickly after successful dispense.
+     • Also serves as the onboard LED on most ESP32 DevKitC boards.
+
+
+  C) ERROR LED  (Red, 5mm)
+  ─────────────────────────
+     GPIO 4 ──[330Ω]──→ Anode (+)
+                         Cathode (-) → GND
+
+     • Blinks 5× rapidly on error / dispense failure.
+     • Also used for low battery or WiFi disconnection alerts.
+
+
+================================================================================
+  6. BUZZER CONNECTION
+================================================================================
+
+     GPIO 15 ──→ Buzzer (+)
+                 Buzzer (-) ──→ GND
+
+  Supported buzzers:
+    • Active buzzer (simplest — just needs HIGH signal)
+    • Passive buzzer (firmware uses tone() for frequency control)
+
+  The firmware uses the following sound patterns:
+    • Single beep (1500Hz, 100ms)   = WiFi connected
+    • Rising double beep            = Dispense success
+    • Low falling double beep       = Error
+    • Triple beep (1000Hz)          = Schedule reminder / alarm
+
+  If using an active buzzer, tone() still produces output but all
+  sounds will be at the same pitch. A passive buzzer gives full
+  frequency control.
+
+
+================================================================================
+  7. IR SENSOR CONNECTION  (Pill-Drop Detection)
+================================================================================
+
+     IR Sensor Module (FC-51 or similar):
+     ┌────────────────┐
+     │  VCC ──→ 3.3V  │   (some modules accept 5V too)
+     │  GND ──→ GND   │
+     │  OUT ──→ GPIO 34│   (analog read)
+     └────────────────┘
+
+  Placement:
+    • Mount the IR sensor facing across the pill collection tray / chute,
+      just below where pills drop from the servo flaps.
+    • When a pill falls through the beam, the sensor output changes.
+
+  Detection logic (in firmware):
+    • analogRead(GPIO 34) < 2000  →  pill detected (object blocking beam)
+    • If no IR sensor is installed, the firmware still considers the
+      dispense successful (graceful degradation).
+
+
+================================================================================
+  8. POWER SUPPLY
+================================================================================
+
+  Option A — USB Power (simple, limited)
+  ─────────────────────────────────────────
+    • Power via Micro-USB on ESP32
+    • Suitable for 1-2 servos max
+    • Not recommended for 4 servos (brownout risk)
+
+  Option B — External 5V Supply (recommended)
+  ─────────────────────────────────────────────
+    • Use a 5V 3A (minimum) DC adapter
+    • Connect to VIN pin on ESP32 AND to servo power rail
+    • Common GND between ESP32 and servo supply
+
+    Power Wiring:
+    ┌─────────────┐
+    │ 5V 3A PSU   │
+    │  (+) ────────┼──→ VIN on ESP32
+    │             ├──→ Servo VCC rail (all 4 servos)
+    │  (-) ────────┼──→ GND on ESP32
+    │             ├──→ Servo GND rail (all 4 servos)
+    └─────────────┘
+
+  Power Budget (estimated):
+    • ESP32:           ~240mA (WiFi active)
+    • SG90 servo ×4:   ~250mA each under load, ~40mA idle
+    • LEDs:            ~60mA total
+    • Buzzer:          ~30mA
+    • IR Sensor:       ~20mA
+    ───────────────────────────
+    Total peak:        ~1350mA  (use 2A+ supply for safety)
+
+
+================================================================================
+  9. ENCLOSURE NOTES
+================================================================================
+
+  Suggested enclosure design:
+
+  ┌─────────────────────────────────────────────┐
+  │             PillZen Enclosure                │
+  │                                              │
+  │  ┌──────┬──────┬──────┬──────┐  ← Pill      │
+  │  │Slot 1│Slot 2│Slot 3│Slot 4│    Tubes      │
+  │  │      │      │      │      │    (open top   │
+  │  │      │      │      │      │    to refill)  │
+  │  └──┬───┴──┬───┴──┬───┴──┬───┘               │
+  │     S1     S2     S3     S4   ← Servos       │
+  │     │      │      │      │                    │
+  │  ╔══╧══════╧══════╧══════╧══╗ ← Collection   │
+  │  ║   Collection Tray        ║   Funnel /Chute│
+  │  ║     [IR Sensor here]     ║                │
+  │  ╚══════════╤═══════════════╝                │
+  │             │                                 │
+  │        [ Output Slot ]  ← Patient picks up   │
+  │                            dispensed pill     │
+  │                                              │
+  │  [RGB LED]  [ESP32 Board]  [Buzzer]          │
+  │  [Grn LED]  [Power Jack]   [Red LED]         │
+  └─────────────────────────────────────────────┘
+
+  • Pill tubes: ~25mm diameter PVC or 3D-printed cylinders
+  • Each tube sits on top of a servo flap
+  • Servos mount horizontally with the flap swinging down
+  • Collection tray funnels all 4 drops to a single exit
+
+
+================================================================================
+  10. FLASHING INSTRUCTIONS
+================================================================================
+
+  The compiled binary files are in:   firmware/build/
+
+  Files produced:
+    • ESP32_PillZen.ino.bin            — Main firmware (923 KB)
+    • ESP32_PillZen.ino.bootloader.bin — Bootloader
+    • ESP32_PillZen.ino.partitions.bin — Partition table
+    • ESP32_PillZen.ino.merged.bin     — All-in-one merged binary
+
+  Method 1 — Arduino CLI (recommended):
+  ──────────────────────────────────────
+    1. Connect ESP32 via USB
+    2. Find port:  arduino-cli board list
+    3. Upload:
+         arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 firmware/ESP32_PillZen
+
+  Method 2 — esptool.py (merged binary):
+  ────────────────────────────────────────
+    esptool.py --chip esp32 --port COM3 --baud 921600 \
+      write_flash 0x0 firmware/build/ESP32_PillZen.ino.merged.bin
+
+  Method 3 — Arduino IDE:
+  ─────────────────────────
+    1. Open firmware/ESP32_PillZen/ESP32_PillZen.ino
+    2. Board: "ESP32 Dev Module"
+    3. Install libraries: ESP32Servo, ArduinoJson
+    4. Click Upload
+
+  Before flashing, update these in the code:
+    • WIFI_SSID     — Your WiFi network name
+    • WIFI_PASSWORD — Your WiFi password
+    • API_KEY       — Must match DoseGenie app (default: DoseGenieSecur3T0k3n2026!)
+    • GMT_OFFSET    — Your timezone in seconds (19800 = IST UTC+5:30)
+
+
+================================================================================
+  11. REST API REFERENCE
+================================================================================
+
+  Base URL:  http://<ESP32-IP>/
+
+  All endpoints require header:
+    Authorization: Bearer DoseGenieSecur3T0k3n2026!
+
+  ┌──────────────┬────────┬──────────────────────────────────────────────┐
+  │  Endpoint    │ Method │ Description                                  │
+  ├──────────────┼────────┼──────────────────────────────────────────────┤
+  │ /api/status  │  GET   │ Returns device info, battery, compartment   │
+  │              │        │ pill counts, WiFi RSSI, device time         │
+  ├──────────────┼────────┼──────────────────────────────────────────────┤
+  │ /api/command │  POST  │ Send commands (JSON body):                  │
+  │              │        │                                              │
+  │              │        │ DISPENSE:                                    │
+  │              │        │   {"action":"DISPENSE","slot":1}            │
+  │              │        │                                              │
+  │              │        │ DISPENSE_TEST:                               │
+  │              │        │   {"action":"DISPENSE_TEST"}                │
+  │              │        │                                              │
+  │              │        │ SET_SCHEDULE:                                │
+  │              │        │   {"action":"SET_SCHEDULE",                 │
+  │              │        │    "slot":2,"hour":8,"minute":0}            │
+  │              │        │                                              │
+  │              │        │ CLEAR_SCHEDULE:                              │
+  │              │        │   {"action":"CLEAR_SCHEDULE","index":0}     │
+  │              │        │   or {"action":"CLEAR_SCHEDULE"} (all)      │
+  │              │        │                                              │
+  │              │        │ GET_SCHEDULES:                               │
+  │              │        │   {"action":"GET_SCHEDULES"}                │
+  └──────────────┴────────┴──────────────────────────────────────────────┘
+
+
+================================================================================
+  12. TROUBLESHOOTING
+================================================================================
+
+  Problem: ESP32 keeps rebooting
+  → Likely power issue. Use external 5V supply, not just USB.
+  → Check for short circuits in wiring.
+
+  Problem: Servos jitter or don't move
+  → Check 5V power to servo VCC (not 3.3V).
+  → Ensure signal wires are on correct GPIOs.
+  → Add a 100µF capacitor across the servo power rail.
+
+  Problem: WiFi won't connect
+  → Double-check SSID and password in firmware code.
+  → ESP32 only supports 2.4GHz WiFi (not 5GHz).
+  → Check Serial Monitor at 115200 baud for debug messages.
+
+  Problem: App can't reach device
+  → Ensure phone/computer and ESP32 are on the same WiFi network.
+  → Check IP address in Serial Monitor output.
+  → Try pinging the ESP32 IP from your computer.
+
+  Problem: IR sensor always/never detects
+  → Adjust PILL_DETECT_THRESH in firmware (default: 2000).
+  → Check sensor alignment with pill chute.
+  → Test raw sensor values via Serial Monitor.
+
+  Problem: Buzzer too loud / silent
+  → For active buzzer: just needs digital HIGH.
+  → For passive buzzer: tone() frequency must be audible (300-3000Hz).
+
+
+================================================================================
+  END OF DOCUMENT
+  © 2026 DoseGenie — All Rights Reserved
+================================================================================

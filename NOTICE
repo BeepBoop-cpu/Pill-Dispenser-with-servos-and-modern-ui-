@@ -1,0 +1,10 @@
+PillZen (DoseGenie)
+Copyright 2026 PillZen Contributors
+
+This product includes software developed for the PillZen smart automated
+pill dispenser project (web dashboard, mobile wrappers, and ESP8266/ESP32
+microcontroller firmware).
+
+Note: `firmware/ESP8266_PillZen/Servo.h` is derived from the ESP8266
+Arduino Servo library (original copyright Michael C. Miller), licensed
+under the GNU Lesser General Public License v2.1 (LGPL-2.1).

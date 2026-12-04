@@ -1,0 +1,377 @@
+================================================================================
+  PillZen / DoseGenie — ESP8266 NodeMCU Test Board Setup Guide
+  Firmware : 2.1.0-8266
+  Board    : NodeMCU 1.0 (ESP-12E) with CP2102 USB-UART
+  Date     : July 2026
+================================================================================
+
+
+TABLE OF CONTENTS
+  1. CP2102 Driver Installation (Windows)
+  2. Bill of Materials
+  3. NodeMCU Pin Map & Assignments
+  4. Wiring Diagram
+  5. Servo Connections
+  6. LED Connections
+  7. Buzzer & IR Sensor
+  8. Power Supply
+  9. Flashing the Firmware
+  10. Testing & Verification
+  11. Differences from ESP32 Version
+  12. Troubleshooting
+
+
+================================================================================
+  1. CP2102 DRIVER INSTALLATION  (Windows 10/11)
+================================================================================
+
+  The NodeMCU uses a Silicon Labs CP2102 chip for USB-to-Serial
+  communication. Without the driver, your PC won't detect the board.
+
+  STEP-BY-STEP:
+  ─────────────
+
+  1. Download the driver:
+     → Go to: https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers
+     → Click "Downloads" tab
+     → Download "CP210x Windows Drivers" (CP210xVCPInstaller_x64.exe)
+
+  2. Install the driver:
+     → Run CP210xVCPInstaller_x64.exe as Administrator
+     → Follow the installer prompts
+     → Click "Install" when prompted
+
+  3. Connect the NodeMCU via USB:
+     → Plug in the Micro-USB cable to the NodeMCU
+     → Windows should detect it automatically
+
+  4. Verify installation:
+     → Open Device Manager (Win+X → Device Manager)
+     → Expand "Ports (COM & LPT)"
+     → You should see: "Silicon Labs CP210x USB to UART Bridge (COM3)"
+        (COM number may vary — note it down for flashing)
+
+  5. If the port doesn't appear:
+     → Try a different USB cable (some are charge-only, no data)
+     → Try a different USB port (use USB 2.0 ports on the back)
+     → Restart the computer after driver install
+     → Uninstall and reinstall the driver
+
+  VERIFY DRIVER IN TERMINAL:
+     > mode
+     Look for COM3 (or similar) in the output.
+
+     Or use Arduino CLI:
+     > arduino-cli board list
+     Should show:  COM3  NodeMCU 1.0 (ESP-12E Module)
+
+
+================================================================================
+  2. BILL OF MATERIALS
+================================================================================
+
+  Qty  Component                      Specification
+  ───  ─────────────────────────────  ────────────────────────────────
+   1   NodeMCU 1.0 (ESP-12E)          CP2102 variant, 30-pin
+   4   SG90 Micro Servo Motor         4.8-6V, ~9g
+   1   Green LED                      5mm, standard
+   1   Red LED                        5mm, standard
+   1   Piezo Buzzer                   Passive, 3-5V
+   1   IR Obstacle Sensor             FC-51 or similar, 3.3V
+   2   330Ω Resistor                  For LEDs
+   1   Breadboard                     Full-size or half-size
+   –   Jumper Wires (M-M, M-F)       Assorted
+   1   Micro-USB Cable                DATA cable (not charge-only!)
+   1   5V 2A Power Supply             External, for servos
+
+
+================================================================================
+  3. NODEMCU PIN MAP & ASSIGNMENTS
+================================================================================
+
+  NodeMCU Silkscreen → GPIO → Function:
+
+  ┌───────────┬────────┬──────────┬──────────────────────────────────┐
+  │ NodeMCU   │  GPIO  │   Type   │  Assignment                      │
+  ├───────────┼────────┼──────────┼──────────────────────────────────┤
+  │ D1        │  5     │  OUTPUT  │  Servo 1 — Compartment 1         │
+  │ D2        │  4     │  OUTPUT  │  Servo 2 — Compartment 2         │
+  │ D5        │  14    │  OUTPUT  │  Servo 3 — Compartment 3         │
+  │ D6        │  12    │  OUTPUT  │  Servo 4 — Compartment 4         │
+  ├───────────┼────────┼──────────┼──────────────────────────────────┤
+  │ D4        │  2     │  OUTPUT  │  Onboard LED (ACTIVE LOW!)       │
+  │ D7        │  13    │  OUTPUT  │  Success LED (Green)             │
+  │ D0        │  16    │  OUTPUT  │  Error LED (Red)                 │
+  ├───────────┼────────┼──────────┼──────────────────────────────────┤
+  │ D8        │  15    │  OUTPUT  │  Piezo Buzzer                    │
+  ├───────────┼────────┼──────────┼──────────────────────────────────┤
+  │ A0        │  ADC0  │  INPUT   │  IR Sensor (0-3.3V, 10-bit)      │
+  └───────────┴────────┴──────────┴──────────────────────────────────┘
+
+  BOOT-SENSITIVE PINS (important!):
+    D3 (GPIO0)  — Must be HIGH at boot (pull-up) → NOT USED
+    D4 (GPIO2)  — Must be HIGH at boot → OK (LED is active-low)
+    D8 (GPIO15) — Must be LOW at boot  → OK (buzzer is silent at LOW)
+
+  NOTE: A0 on ESP8266 reads 0-1023 (10-bit) for 0-3.3V input.
+        Do NOT exceed 3.3V on A0 or any GPIO — no 5V tolerance!
+
+
+================================================================================
+  4. WIRING DIAGRAM (ASCII)
+================================================================================
+
+                      ┌──────────────────────────┐
+                      │   NodeMCU 1.0 (CP2102)   │
+                      │                           │
+                3V3 ──┤ 3V3              VIN (5V)├── 5V Power In
+                GND ──┤ GND                  GND ├── GND (common)
+                      │                           │
+  Servo 1 sig ←──────┤ D1 (GPIO5)   D2 (GPIO4) ├──────→ Servo 2 sig
+  Servo 3 sig ←──────┤ D5 (GPIO14)  D6 (GPIO12)├──────→ Servo 4 sig
+                      │                           │
+   [onboard LED] ────┤ D4 (GPIO2)  D7 (GPIO13) ├──[330]─→ Green LED
+   Red LED ←─[330]───┤ D0 (GPIO16) D8 (GPIO15) ├──────→ Buzzer (+)
+                      │                           │
+   IR Sensor OUT ───→─┤ A0                       │
+                      │                           │
+                      │        [USB / CP2102]     │
+                      └──────────────────────────┘
+
+  [330] = 330Ω resistor     All LED cathodes → GND
+  All servo VCC (red) → 5V  All servo GND (brown) → GND
+
+
+================================================================================
+  5. SERVO CONNECTIONS
+================================================================================
+
+  Each SG90 servo: Brown=GND, Red=5V, Orange=Signal
+
+  ┌─────────────────┬──────────────┬──────────┬──────────┐
+  │   Compartment   │ Signal Pin   │ Servo VCC│ Servo GND│
+  ├─────────────────┼──────────────┼──────────┼──────────┤
+  │ Slot 1          │ D1 (GPIO5)   │ 5V rail  │ GND rail │
+  │ Slot 2          │ D2 (GPIO4)   │ 5V rail  │ GND rail │
+  │ Slot 3          │ D5 (GPIO14)  │ 5V rail  │ GND rail │
+  │ Slot 4          │ D6 (GPIO12)  │ 5V rail  │ GND rail │
+  └─────────────────┴──────────────┴──────────┴──────────┘
+
+  CRITICAL: Power servos from external 5V supply, NOT from NodeMCU
+  3.3V pin. The NodeMCU's VIN pin can pass through 5V USB power,
+  but for 4 servos you need an external 5V 2A+ supply.
+
+  Servo motion: 0° = closed (hold pills), 90° = open (drop pill)
+
+
+================================================================================
+  6. LED CONNECTIONS
+================================================================================
+
+  A) ONBOARD LED (D4 / GPIO2):
+     • Built into the NodeMCU — no wiring needed
+     • ACTIVE LOW: digitalWrite(D4, LOW) = ON, HIGH = OFF
+     • Solid ON = WiFi connected & idle
+     • Blinking = connecting / dispensing
+
+  B) SUCCESS LED (Green):
+     D7 (GPIO13) ──[330Ω]──→ LED Anode (+)
+                               LED Cathode (-) → GND
+     • Blinks 3× after successful dispense
+
+  C) ERROR LED (Red):
+     D0 (GPIO16) ──[330Ω]──→ LED Anode (+)
+                               LED Cathode (-) → GND
+     • Blinks 5× on error or WiFi failure
+
+
+================================================================================
+  7. BUZZER & IR SENSOR
+================================================================================
+
+  BUZZER (passive piezo):
+     D8 (GPIO15) ──→ Buzzer (+)
+                      Buzzer (-) → GND
+
+     Sound patterns:
+       Rising double beep  = dispense success
+       Low falling beep    = error
+       Triple beep         = schedule reminder
+       Single high beep    = WiFi connected
+
+  IR SENSOR (FC-51 or similar):
+     Sensor VCC → 3.3V  (NOT 5V — ESP8266 pins are 3.3V only!)
+     Sensor GND → GND
+     Sensor OUT → A0
+
+     • Mount below pill chute to detect falling pills
+     • ADC reads 0-1023; pill detected when < 500
+     • Optional — firmware works without it
+
+
+================================================================================
+  8. POWER SUPPLY
+================================================================================
+
+  Option A — USB only (for basic testing, 1-2 servos):
+     Just plug in Micro-USB. Limited current (~500mA).
+
+  Option B — External 5V (recommended for 4 servos):
+     5V 2A+ DC adapter → VIN pin + servo VCC rail
+     Common GND between NodeMCU and servo power.
+
+  Power budget:
+     ESP8266 WiFi active:  ~170mA
+     SG90 servo ×4 peak:   ~1000mA (250mA each under load)
+     LEDs + buzzer:         ~50mA
+     Total peak:            ~1220mA → use 2A supply
+
+
+================================================================================
+  9. FLASHING THE FIRMWARE
+================================================================================
+
+  PREREQUISITES:
+    1. CP2102 driver installed (see Section 1)
+    2. NodeMCU connected via USB, COM port noted
+    3. Compiled binary: firmware/build-esp8266/ESP8266_PillZen.ino.bin
+
+  BEFORE FLASHING — Edit the .ino file:
+    • WIFI_SSID     → your WiFi network name
+    • WIFI_PASSWORD → your WiFi password
+    • GMT_OFFSET    → your timezone (19800 = IST/UTC+5:30)
+
+  METHOD 1 — Arduino CLI:
+  ────────────────────────
+    arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 firmware/ESP8266_PillZen
+    arduino-cli upload -p COM3 --fqbn esp8266:esp8266:nodemcuv2 firmware/ESP8266_PillZen
+
+  METHOD 2 — Arduino IDE:
+  ────────────────────────
+    1. File → Preferences → Additional Board URLs:
+       https://arduino.esp8266.com/stable/package_esp8266com_index.json
+    2. Tools → Board → Board Manager → search "esp8266" → Install
+    3. Tools → Board → ESP8266 → "NodeMCU 1.0 (ESP-12E Module)"
+    4. Tools → Port → COM3 (or your port)
+    5. Install libraries: ArduinoJson (Sketch → Include Library → Manage)
+       (Servo is built-in for ESP8266)
+    6. Open firmware/ESP8266_PillZen/ESP8266_PillZen.ino
+    7. Click Upload (→ button)
+
+  METHOD 3 — esptool.py (pre-built binary):
+  ───────────────────────────────────────────
+    esptool.py --chip esp8266 --port COM3 --baud 921600 \
+      write_flash 0x0 firmware/build-esp8266/ESP8266_PillZen.ino.bin
+
+  UPLOAD SETTINGS (if using Arduino IDE):
+    Board:          NodeMCU 1.0 (ESP-12E Module)
+    CPU Frequency:  80 MHz
+    Flash Size:     4MB (FS:2MB OTA:~1019KB)
+    Upload Speed:   921600
+    Port:           COM3 (your CP2102 port)
+
+
+================================================================================
+  10. TESTING & VERIFICATION
+================================================================================
+
+  After flashing, open Serial Monitor at 115200 baud:
+
+  Expected output:
+  ┌────────────────────────────────────────────┐
+  │  PillZen / DoseGenie  [ESP8266 TEST]       │
+  │  Firmware v2.1.0-8266                      │
+  │  Board: NodeMCU + CP2102                   │
+  │                                             │
+  │  [SERVO] All 4 servos attached ...         │
+  │  [WIFI] Connecting to YourSSID             │
+  │  [WIFI] Connected!                         │
+  │  [WIFI] IP Address: 192.168.1.xxx          │
+  │  [HTTP] Server started on port 80.         │
+  │  [READY] PillZen ESP8266 Test Board is ... │
+  └────────────────────────────────────────────┘
+
+  QUICK TESTS:
+
+  1. Status check (from browser or curl):
+     curl -H "Authorization: Bearer DoseGenieSecur3T0k3n2026!" \
+       http://192.168.1.xxx/api/status
+
+  2. Dispense test:
+     curl -X POST -H "Authorization: Bearer DoseGenieSecur3T0k3n2026!" \
+       -H "Content-Type: application/json" \
+       -d '{"action":"DISPENSE","slot":1}' \
+       http://192.168.1.xxx/api/command
+
+  3. Connect from DoseGenie App:
+     → Go to Device page → Enter the IP address → Connect
+
+
+================================================================================
+  11. DIFFERENCES FROM ESP32 VERSION
+================================================================================
+
+  ┌──────────────────────┬─────────────────────┬─────────────────────┐
+  │ Feature              │ ESP32 (Production)  │ ESP8266 (Test)      │
+  ├──────────────────────┼─────────────────────┼─────────────────────┤
+  │ Board                │ ESP32 DevKitC V4    │ NodeMCU 1.0         │
+  │ USB Chip             │ CP2102 or CH340     │ CP2102              │
+  │ WiFi Library         │ WiFi.h              │ ESP8266WiFi.h       │
+  │ Web Server           │ WebServer.h         │ ESP8266WebServer.h  │
+  │ Servo Library        │ ESP32Servo (HW PWM) │ Servo.h (SW PWM)   │
+  │ ADC Resolution       │ 12-bit (0-4095)     │ 10-bit (0-1023)    │
+  │ ADC Pins             │ Multiple            │ A0 only             │
+  │ GPIO Voltage         │ 3.3V (some 5V tol.) │ 3.3V (NO 5V tol.)  │
+  │ RGB Status LED       │ Yes (3 GPIOs)       │ No (onboard only)   │
+  │ Buzzer method        │ tone()              │ analogWrite()       │
+  │ Flash Size           │ 4MB                 │ 4MB                 │
+  │ RAM                  │ 520KB SRAM          │ 80KB                │
+  │ CPU                  │ Dual-core 240MHz    │ Single-core 80MHz   │
+  │ REST API             │ Identical           │ Identical           │
+  │ App Compatibility    │ Full                │ Full                │
+  └──────────────────────┴─────────────────────┴─────────────────────┘
+
+  The REST API is 100% identical — the DoseGenie app connects to
+  either board the same way (enter IP → connect).
+
+
+================================================================================
+  12. TROUBLESHOOTING
+================================================================================
+
+  "COM port not showing up"
+  → Install CP2102 driver (Section 1)
+  → Try different USB cable (must be data cable)
+  → Try different USB port
+  → Check Device Manager for errors
+
+  "esptool.py can't connect / Timed out"
+  → Hold FLASH button on NodeMCU while clicking Upload
+  → Try lower baud rate (115200 instead of 921600)
+  → Check COM port number
+
+  "Brownout / random reboots"
+  → Servos drawing too much power from USB
+  → Use external 5V 2A supply for servos
+  → Add 100µF capacitor across servo power rail
+
+  "WiFi won't connect"
+  → ESP8266 supports 2.4GHz ONLY (not 5GHz)
+  → Check SSID and password in code
+  → Check Serial Monitor for debug output
+
+  "Servo jitter"
+  → Normal on ESP8266 (software PWM) — slight jitter is expected
+  → Ensure good 5V power supply
+  → Detach servos when not actively dispensing (saves power & reduces jitter)
+
+  "A0 sensor reads wrong values"
+  → ESP8266 A0 max input is 3.3V (NodeMCU has voltage divider: 0-3.3V)
+  → Some NodeMCU clones map A0 to 0-1V internally — check your board
+  → Adjust PILL_DETECT_THRESH in firmware
+
+
+================================================================================
+  END OF DOCUMENT
+  © 2026 DoseGenie — All Rights Reserved
+================================================================================
